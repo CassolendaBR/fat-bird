@@ -201,7 +201,7 @@ globalThis.FB = {
       unlocked: (profile.unlocked || [0]).slice(),
       skin: profile.skin || 0
     };
-    if (score > p.best) FB.unlockSkins(p.best, skins, p.unlocked);
+    p.newUnlocks = FB.unlockSkins(p.best, skins, p.unlocked);
     return p;
   }
 };
@@ -241,8 +241,10 @@ function loadProfile() {
   if (!d[k]) d[k] = { best: 0, coins: 0, unlocked: [0], skin: 0 };
   best = d[k].best;
   totalCoins = d[k].coins;
-  unlocked = d[k].unlocked;
+  unlocked = d[k].unlocked || [0];
   selectedSkin = d[k].skin;
+  // reconcilia perfis salvos: libera tudo que o recorde já garante
+  FB.unlockSkins(best, SKINS, unlocked);
 }
 function persistProfile() {
   const d = loadData();
@@ -570,16 +572,11 @@ function die() {
   unlocked = prof.unlocked;
   persistProfile();
 
-  let newUnlocks = "";
-  if (newBest) {
-    SKINS.forEach(function (s) {
-      if (best >= s.unlock && best >= score) {
-        // já desbloqueado via recordScore; só avisar os novos
-      }
-    });
-    // avisar skins desbloqueadas neste recorde
-    const before = JSON.parse(localStorage.getItem("fb3d_data") === null ? "[]" : "[]");
-  }
+  // skins liberadas nesta partida (FB.recordScore devolve os ids novos)
+  const newUnlocks = (prof.newUnlocks || []).map(function (id) {
+    const s = SKINS.find(function (k) { return k.id === id; });
+    return s ? s.emoji + " " + s.name : "";
+  }).filter(Boolean).join(", ");
   setTimeout(function () {
     document.getElementById("overName").textContent = "👤 " + currentKey();
     document.getElementById("finalScore").textContent = score;
