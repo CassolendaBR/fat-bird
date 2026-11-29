@@ -17,7 +17,7 @@ O resto do jogo é o original.
 ## Arquivos
 
 - `build/index.html`: o jogo para o site, gerado pelo script.
-- `build/online-config.js`: a URL do projeto Supabase e a **publishable key**. Nunca colocar a secret key aqui, porque o arquivo é público.
+- `build/online-config.js`: a URL do projeto Supabase e a **publishable key**. Nunca colocar a secret key aqui, porque o arquivo é público. O projeto é o `fat-bird-online`, da organização CassolendaBR no Supabase, na região São Paulo.
 - `montar-build.py`: gera o `build/index.html` a partir do `flying_bird_3d.html` da raiz. Para com erro se o original mudar e as trocas não se encaixarem mais.
 
 ## Como atualizar quando o autor mudar o jogo

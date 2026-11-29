@@ -8,6 +8,6 @@
 //   Project Settings > API Keys > Publishable key   -> supabaseKey (a "publishable", NUNCA a secret)
 // O jogo só usa Realtime (broadcast + presence); não precisa criar tabela.
 window.FB_ONLINE = {
-  supabaseUrl: "",
-  supabaseKey: ""
+  supabaseUrl: "https://okfpmtgujmaxfwawmzmu.supabase.co",
+  supabaseKey: "sb_publishable_0djKm1Ec63Iv633_EqMeTg_SZk3DO_Q"
 };
