@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Flying Bird 3D — Flap And Fly</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000; font-family:'Segoe UI',Arial,sans-serif; }
+  #game { position:fixed; inset:0; }
+  .ui { position:fixed; z-index:10; color:#fff; pointer-events:none; user-select:none; }
+  #score { top:18px; left:50%; transform:translateX(-50%); font-size:52px; font-weight:800;
+           text-shadow:0 3px 0 rgba(0,0,0,.35); letter-spacing:2px; }
+  #coins { top:24px; right:24px; font-size:22px; font-weight:700; display:flex; align-items:center; gap:8px;
+           background:rgba(0,0,0,.25); padding:6px 14px; border-radius:20px; }
+  #coins .coin { width:18px; height:18px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #ffe680, #f5b301);
+                 box-shadow:0 0 8px rgba(255,200,0,.8); display:inline-block; }
+  #best { top:24px; left:24px; font-size:16px; font-weight:600; background:rgba(0,0,0,.25); padding:6px 14px; border-radius:20px; }
+  #shieldUI { bottom:24px; left:24px; font-size:15px; font-weight:700; background:rgba(0,180,255,.35); padding:8px 16px;
+              border-radius:20px; border:2px solid rgba(0,200,255,.8); display:none; }
+  .screen { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            background:rgba(0,20,40,.55); backdrop-filter:blur(3px); color:#fff; text-align:center; }
+  .screen h1 { font-size:56px; font-weight:900; margin-bottom:8px; text-shadow:0 4px 0 rgba(0,0,0,.4);
+               background:linear-gradient(#ffe259,#ffa751); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .screen h2 { font-size:34px; font-weight:800; margin-bottom:10px; color:#ff6b6b; text-shadow:0 3px 0 rgba(0,0,0,.3); }
+  .screen p { font-size:18px; margin:6px 0; opacity:.95; }
+  .btn { pointer-events:auto; cursor:pointer; margin-top:22px; font-size:22px; font-weight:800; color:#fff;
+         background:linear-gradient(#43e97b,#38f9a7); border:none; padding:16px 44px; border-radius:40px;
+         box-shadow:0 6px 0 #1d9e57, 0 10px 20px rgba(0,0,0,.3); transition:transform .1s; }
+  .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #1d9e57; }
+  .btn.blue { background:linear-gradient(#4facfe,#00f2fe); box-shadow:0 6px 0 #0278c9, 0 10px 20px rgba(0,0,0,.3); }
+  .btn.blue:active { box-shadow:0 2px 0 #0278c9; }
+  .stats { margin-top:14px; font-size:20px; font-weight:700; }
+  .stats span { color:#ffe259; }
+  #unlocked { margin-top:10px; font-size:18px; font-weight:800; color:#38f9a7; min-height:24px; }
+  .skinRow { display:flex; gap:14px; margin-top:18px; }
+  .skin { pointer-events:auto; cursor:pointer; width:64px; height:64px; border-radius:16px; border:3px solid rgba(255,255,255,.4);
+          display:flex; align-items:center; justify-content:center; font-size:34px; background:rgba(255,255,255,.12); }
+  .skin.active { border-color:#ffe259; background:rgba(255,226,89,.25); transform:scale(1.1); }
+  .skin.locked { filter:grayscale(1) brightness(.6); cursor:not-allowed; }
+  .key { display:inline-block; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.4); border-radius:8px;
+         padding:2px 10px; margin:0 3px; font-size:14px; }
+  #flash { position:fixed; inset:0; z-index:15; background:#fff; opacity:0; pointer-events:none; transition:opacity .35s; }
+  .btn.small { font-size:17px; padding:11px 26px; margin-top:14px; }
+  .btn.gray { background:linear-gradient(#8a94a6,#69738a); box-shadow:0 6px 0 #4a5365, 0 10px 20px rgba(0,0,0,.3); }
+  .btn.gray:active { box-shadow:0 2px 0 #4a5365; }
+  .btn[disabled] { filter:grayscale(.7) brightness(.75); cursor:not-allowed; animation:none; }
+  .roomCode { pointer-events:auto; cursor:copy; font-size:44px; font-weight:900; letter-spacing:10px; color:#ffe259;
+              background:rgba(0,0,0,.35); border:3px dashed rgba(255,226,89,.6); border-radius:18px;
+              padding:12px 10px 12px 20px; margin:6px 0 2px; }
+  .hint { font-size:14px; opacity:.75; margin-top:2px; }
+  .playerList { pointer-events:auto; margin-top:16px; min-width:290px; max-height:34vh; overflow-y:auto;
+                background:rgba(0,0,0,.3); border-radius:14px; padding:10px 14px; }
+  .playerRow { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:700; padding:7px 4px;
+               border-bottom:1px solid rgba(255,255,255,.12); }
+  .playerRow:last-child { border-bottom:none; }
+  .playerRow .pos { width:26px; opacity:.7; font-size:15px; }
+  .playerRow .nm { flex:1; text-align:left; }
+  .playerRow.me .nm { color:#ffe259; }
+  .playerRow .tag { font-size:12px; opacity:.8; background:rgba(255,255,255,.16); border-radius:6px; padding:2px 7px; }
+  .playerRow.out { opacity:.45; }
+  #countdown { position:fixed; inset:0; z-index:14; display:none; align-items:center; justify-content:center;
+               font-size:24vh; font-weight:900; color:#fff; text-shadow:0 8px 30px rgba(0,0,0,.5); pointer-events:none; }
+  #liveBoard { position:fixed; top:74px; right:18px; z-index:10; min-width:184px; display:none;
+               background:rgba(0,0,0,.42); border-radius:14px; padding:9px 12px; color:#fff;
+               font-size:15px; font-weight:700; pointer-events:none; }
+  #liveBoard .r { display:flex; gap:8px; padding:3px 0; }
+  #liveBoard .r .n { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #liveBoard .r.dead { opacity:.45; }
+  #liveBoard .r.me { color:#ffe259; }
+  #netError { color:#ff9f9f; font-size:15px; font-weight:700; min-height:20px; margin-top:10px; }
+  #waitMsg { font-size:17px; opacity:.85; margin-top:8px; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  .pulse { animation:pulse 1s infinite; }
+  /* ---- nome do jogador ---- */
+  .nameBox { margin-top:20px; text-align:center; }
+  .nameBox label { font-size:15px; font-weight:700; opacity:.9; display:block; margin-bottom:8px; }
+  #nameInput { pointer-events:auto; font-size:20px; font-weight:700; text-align:center; padding:10px 18px;
+               width:260px; border-radius:30px; border:3px solid rgba(255,226,89,.7); outline:none;
+               background:rgba(255,255,255,.15); color:#fff; transition:border-color .2s; }
+  #nameInput:focus { border-color:#ffe259; background:rgba(255,255,255,.25); }
+  #nameInput::placeholder { color:rgba(255,255,255,.5); }
+  .lb { margin-top:18px; background:rgba(0,0,0,.3); border-radius:14px; padding:12px 22px; min-width:280px; }
+  .lb h3 { font-size:15px; font-weight:800; color:#ffe259; margin-bottom:8px; letter-spacing:1px; }
+  .lbRow { font-size:16px; font-weight:600; padding:3px 0; }
+  .lbRow.me { color:#38f9a7; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="ui" id="score">0</div>
+<div class="ui" id="best">🏆 Recorde: 0</div>
+<div class="ui" id="coins"><span class="coin"></span> 0</div>
+<div class="ui" id="shieldUI">🛡️ ESCUDO ATIVO</div>
+<div id="flash"></div>
+<div id="countdown"></div>
+<div id="liveBoard"></div>
+
+<div class="screen" id="menuScreen">
+  <h1>🐦 FLYING BIRD 3D</h1>
+  <p>Flap And Fly — Edição 3D</p>
+  <div class="nameBox">
+    <label for="nameInput">👤 Seu nome (salva seu recorde local)</label>
+    <input id="nameInput" type="text" maxlength="12" placeholder="Jogador" autocomplete="off">
+  </div>
+  <div class="lb" id="leaderboard"></div>
+  <p style="margin-top:14px"><span class="key">ESPAÇO</span> <span class="key">CLIQUE</span> <span class="key">TOQUE</span> para bater as asas</p>
+  <p style="font-size:15px; opacity:.8">Desvie dos tubos • Colete moedas 🪙 • Pegue escudos 🛡️ • Desbloqueie pássaros</p>
+  <div class="skinRow" id="skinRow"></div>
+  <button class="btn pulse" id="playBtn">▶ JOGAR SOZINHO</button>
+  <button class="btn blue small" id="onlineBtn">🌐 JOGAR ONLINE</button>
+</div>
+
+<div class="screen" id="onlineScreen" style="display:none">
+  <h2>🌐 JOGAR ONLINE</h2>
+  <p class="hint">Todos na sala voam pelos mesmos canos, ao mesmo tempo.</p>
+  <button class="btn" id="createRoomBtn">➕ CRIAR SALA</button>
+  <div class="nameBox" style="margin-top:20px">
+    <label for="roomInput">🔑 Ou entre com o código da sala</label>
+    <input id="roomInput" type="text" maxlength="5" placeholder="ABC12" autocomplete="off"
+           style="text-transform:uppercase; letter-spacing:8px; text-align:center">
+  </div>
+  <button class="btn blue small" id="joinRoomBtn">ENTRAR</button>
+  <div id="netError"></div>
+  <button class="btn gray small" id="onlineBackBtn">← VOLTAR</button>
+</div>
+
+<div class="screen" id="lobbyScreen" style="display:none">
+  <h2>🛋️ SALA</h2>
+  <div class="roomCode" id="roomCodeBox" title="clique para copiar">-----</div>
+  <p class="hint" id="copyHint">Clique no código para copiar e mandar para a galera</p>
+  <div class="playerList" id="lobbyList"></div>
+  <div id="waitMsg"></div>
+  <button class="btn" id="startRaceBtn">🚦 INICIAR CORRIDA</button>
+  <button class="btn gray small" id="leaveRoomBtn">← SAIR DA SALA</button>
+</div>
+
+<div class="screen" id="roundScreen" style="display:none">
+  <h2>🏁 FIM DA RODADA</h2>
+  <div class="playerList" id="roundList"></div>
+  <div id="waitHost" class="hint" style="margin-top:12px"></div>
+  <button class="btn" id="nextRoundBtn">🔄 NOVA RODADA</button>
+  <button class="btn gray small" id="backLobbyBtn">← SAIR DA SALA</button>
+</div>
+
+<div class="screen" id="overScreen" style="display:none">
+  <h2>💥 GAME OVER</h2>
+  <p id="overName" style="font-size:22px; font-weight:800; color:#ffe259"></p>
+  <div class="stats">Pontos: <span id="finalScore">0</span> &nbsp;|&nbsp; 🪙 <span id="finalCoins">0</span></div>
+  <div class="stats">🏆 Recorde: <span id="finalBest">0</span></div>
+  <div id="unlocked"></div>
+  <button class="btn" id="retryBtn">🔄 JOGAR DE NOVO</button>
+  <button class="btn blue" id="menuBtn" style="margin-top:12px">🏠 MENU</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+<script src="online-config.js"></script>
+<script>
+/*==FB-LOGIC-START==*/
+globalThis.FB = {
+  CFG: {
+    gravity: -38,
+    flapImpulse: 12.5,
+    terminalVel: -22,
+    birdX: -6,
+    birdZ: 0,
+    startSpeed: 14,
+    maxSpeed: 30,
+    speedRamp: 0.35,
+    pipeSpacing: 16,
+    pipeGap: 7.2,
+    gapMinY: -6,
+    gapMaxY: 6,
+    gapMaxDelta: 3.5,
+    birdRadius: 0.85,
+    pipeRadius: 1.6,
+    coinRadius: 0.9,
+    shieldDuration: 5,
+    groundY: -13.1,
+    ceilY: 16
+  },
+  SKINS: [
+    { id: 0, emoji: "🐤", name: "Amarelo",  body: 0xffd93d, wing: 0xff9f1c, beak: 0xff6b35, unlock: 0 },
+    { id: 1, emoji: "🦜", name: "Azul",     body: 0x4facfe, wing: 0x00c6fb, beak: 0xffd93d, unlock: 10 },
+    { id: 2, emoji: "🐦", name: "Vermelho", body: 0xff6b6b, wing: 0xc0392b, beak: 0xffd93d, unlock: 25 },
+    { id: 3, emoji: "🦚", name: "Verde",    body: 0x43e97b, wing: 0x1d9e57, beak: 0xffb020, unlock: 50 },
+    { id: 4, emoji: "🦄", name: "Roxo",     body: 0xb06ab3, wing: 0x7b2d8b, beak: 0xffe259, unlock: 100 }
+  ],
+  stepVelocity: function (vy, dt, cfg) {
+    cfg = cfg || FB.CFG;
+    var v = vy + cfg.gravity * dt;
+    if (v < cfg.terminalVel) v = cfg.terminalVel;
+    return v;
+  },
+  flapVelocity: function (cfg) { return (cfg || FB.CFG).flapImpulse; },
+  rotationTarget: function (vy) {
+    var t = vy * 0.055;
+    return Math.max(-1.2, Math.min(0.9, t));
+  },
+  pipeCollision: function (birdX, birdY, pipeX, gapY, cfg) {
+    cfg = cfg || FB.CFG;
+    var dx = Math.abs(pipeX - birdX);
+    if (dx < cfg.pipeRadius + cfg.birdRadius - 0.2) {
+      var inGap = birdY > gapY - cfg.pipeGap / 2 + 0.3 && birdY < gapY + cfg.pipeGap / 2 - 0.3;
+      return !inGap;
+    }
+    return false;
+  },
+  pipeScored: function (pipeX, birdX, cfg) {
+    cfg = cfg || FB.CFG;
+    return pipeX < birdX - cfg.pipeRadius;
+  },
+  rampSpeed: function (speed, dt, cfg) {
+    cfg = cfg || FB.CFG;
+    return Math.min(cfg.maxSpeed, speed + cfg.speedRamp * dt);
+  },
+  coinPickup: function (dist, cfg) {
+    cfg = cfg || FB.CFG;
+    return dist < cfg.coinRadius + 0.6;
+  },
+  shieldPickup: function (dist) { return dist < 1.5; },
+  groundHit: function (birdY, cfg) {
+    cfg = cfg || FB.CFG;
+    return birdY < cfg.groundY;
+  },
+  capCeil: function (birdY, cfg) {
+    cfg = cfg || FB.CFG;
+    return Math.min(birdY, cfg.ceilY);
+  },
+  randomGapY: function (rng, cfg) {
+    cfg = cfg || FB.CFG;
+    return cfg.gapMinY + rng() * (cfg.gapMaxY - cfg.gapMinY);
+  },
+  nextGapY: function (prev, rng, cfg) {
+    cfg = cfg || FB.CFG;
+    var delta = (rng() * 2 - 1) * cfg.gapMaxDelta;
+    var g = prev + delta;
+    return Math.max(cfg.gapMinY, Math.min(cfg.gapMaxY, g));
+  },
+  unlockSkins: function (score, skins, unlocked) {
+    var news = [];
+    skins.forEach(function (s) {
+      if (score >= s.unlock && unlocked.indexOf(s.id) === -1) {
+        unlocked.push(s.id);
+        news.push(s.id);
+      }
+    });
+    return news;
+  },
+  normalizeName: function (name) {
+    var n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    return n || 'Jogador';
+  },
+  topScores: function (data, n) {
+    n = n || 5;
+    return Object.keys(data).map(function (k) {
+      return { name: k, best: data[k].best || 0, coins: data[k].coins || 0 };
+    }).sort(function (a, b) { return b.best - a.best || a.name.localeCompare(b.name); })
+      .slice(0, n);
+  },
+  recordScore: function (profile, score, coins, skins) {
+    var p = {
+      best: Math.max(profile.best || 0, score),
+      coins: (profile.coins || 0) + coins,
+      unlocked: (profile.unlocked || [0]).slice(),
+      skin: profile.skin || 0
+    };
+    p.newUnlocks = FB.unlockSkins(p.best, skins, p.unlocked);
+    return p;
+  },
+
+  /* ---------- MUNDO DETERMINÍSTICO (base do multiplayer) ----------
+     Todo cliente da sala gera exatamente os mesmos canos, moedas e escudos
+     a partir de (código da sala + número da rodada). Nada disso trafega. */
+
+  WORLD_START: 30,          // x do primeiro cano em t=0
+  ROOM_ALPHABET: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",  // sem I, O, 0, 1
+
+  // FNV-1a: string -> semente de 32 bits
+  hashSeed: function (str) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < String(str).length; i++) {
+      h ^= String(str).charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  },
+
+  // mulberry32: PRNG pequeno e determinístico
+  rngFromSeed: function (seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  },
+
+  roundSeed: function (roomCode, roundNo) {
+    return FB.hashSeed(String(roomCode).toUpperCase() + ":" + roundNo);
+  },
+
+  makeRoomCode: function (rng) {
+    var A = FB.ROOM_ALPHABET, s = "";
+    for (var i = 0; i < 5; i++) s += A.charAt(Math.floor(rng() * A.length));
+    return s;
+  },
+
+  normalizeRoomCode: function (code) {
+    return String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  },
+
+  // velocidade e distância como função fechada do tempo: mesmo t, mesma
+  // distância, em qualquer framerate. É o que mantém as telas alinhadas.
+  speedAt: function (t, cfg) {
+    cfg = cfg || FB.CFG;
+    return Math.min(cfg.maxSpeed, cfg.startSpeed + cfg.speedRamp * t);
+  },
+
+  distanceAt: function (t, cfg) {
+    cfg = cfg || FB.CFG;
+    if (t <= 0) return 0;
+    var tSat = (cfg.maxSpeed - cfg.startSpeed) / cfg.speedRamp;
+    if (t <= tSat) return cfg.startSpeed * t + 0.5 * cfg.speedRamp * t * t;
+    var dSat = cfg.startSpeed * tSat + 0.5 * cfg.speedRamp * tSat * tSat;
+    return dSat + cfg.maxSpeed * (t - tSat);
+  },
+
+  // Gerador do mundo. pipe(i) devolve sempre o mesmo cano para o mesmo i.
+  // O rng é consumido em ordem fixa (4 saques por cano, sem condicional),
+  // senão dois clientes divergiriam a partir do primeiro cano sem moeda.
+  makeWorld: function (seed, cfg) {
+    cfg = cfg || FB.CFG;
+    var rng = FB.rngFromSeed(seed);
+    var cache = [];
+    var prevGap = 0;
+    function build(i) {
+      while (cache.length <= i) {
+        var idx = cache.length;
+        var gapY = FB.nextGapY(prevGap, rng, cfg);
+        var rCoin = rng(), rShield = rng(), rSide = rng();
+        prevGap = gapY;
+        cache.push({
+          i: idx,
+          x0: FB.WORLD_START + idx * cfg.pipeSpacing,
+          gapY: gapY,
+          hasCoin: rCoin < 0.7,
+          hasShield: rShield < 0.08,
+          shieldY: gapY + (rSide < 0.5 ? 4.5 : -4.5),
+          coinId: "c" + idx,
+          shieldId: "s" + idx
+        });
+      }
+      return cache[i];
+    }
+    return {
+      seed: seed,
+      pipe: build,
+      xAt: function (i, t) { return build(i).x0 - FB.distanceAt(t, cfg); },
+      // faixa de índices dentro da janela visível em t
+      range: function (t, fromX, toX) {
+        var d = FB.distanceAt(t, cfg);
+        var lo = Math.ceil((fromX + d - FB.WORLD_START) / cfg.pipeSpacing);
+        var hi = Math.floor((toX + d - FB.WORLD_START) / cfg.pipeSpacing);
+        return { from: Math.max(0, lo), to: Math.max(-1, hi) };
+      }
+    };
+  },
+
+  // pontos de quem sobreviveu até t (canos já ultrapassados)
+  scoreAt: function (t, cfg) {
+    cfg = cfg || FB.CFG;
+    var limit = FB.distanceAt(t, cfg) + cfg.birdX - cfg.pipeRadius - FB.WORLD_START;
+    return Math.max(0, Math.floor(limit / cfg.pipeSpacing) + 1);
+  },
+
+  /* ---------- SALA ---------- */
+
+  // primeiro claim que chega ao árbitro leva o item
+  claimItem: function (owners, itemId, playerId) {
+    if (owners[itemId]) return { owner: owners[itemId], granted: owners[itemId] === playerId };
+    owners[itemId] = playerId;
+    return { owner: playerId, granted: true };
+  },
+
+  // regra determinística: todos chegam ao mesmo host sem precisar votar
+  electHost: function (players) {
+    var live = (players || []).filter(function (p) { return p && p.id; });
+    if (!live.length) return null;
+    return live.slice().sort(function (a, b) {
+      return (a.joinedAt - b.joinedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    })[0].id;
+  },
+
+  roundRanking: function (players) {
+    return (players || []).slice().sort(function (a, b) {
+      return (b.score - a.score) || (b.coins - a.coins) ||
+             String(a.name).localeCompare(String(b.name));
+    });
+  }
+};
+/*==FB-LOGIC-END==*/
+"use strict";
+const CFG = FB.CFG;
+const SKINS = FB.SKINS;
+
+// ---------- PERSISTÊNCIA (por jogador) ----------
+function loadData() {
+  try { return JSON.parse(localStorage.getItem("fb3d_data") || "{}"); }
+  catch (e) { return {}; }
+}
+function saveData(d) { localStorage.setItem("fb3d_data", JSON.stringify(d)); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+// ---------- ESTADO ----------
+let state = "menu";
+let score = 0, coins = 0, totalCoins = 0;
+let best = 0;
+let playerName = localStorage.getItem("fb3d_name") || "";
+let selectedSkin = 0;
+let unlocked = [0];
+let speed = CFG.startSpeed;
+let shieldTime = 0;
+let deadTimer = 0;
+
+function currentKey() { return FB.normalizeName(playerName); }
+function loadProfile() {
+  const d = loadData();
+  const k = currentKey();
+  if (!d[k]) d[k] = { best: 0, coins: 0, unlocked: [0], skin: 0 };
+  best = d[k].best;
+  totalCoins = d[k].coins;
+  unlocked = d[k].unlocked || [0];
+  selectedSkin = d[k].skin;
+  // reconcilia perfis salvos: libera tudo que o recorde já garante
+  FB.unlockSkins(best, SKINS, unlocked);
+}
+function persistProfile() {
+  const d = loadData();
+  d[currentKey()] = { best: best, coins: totalCoins, unlocked: unlocked, skin: selectedSkin };
+  saveData(d);
+}
+loadProfile();
+
+// ---------- THREE.JS SETUP ----------
+const canvas = document.getElementById("game");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 110);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(CFG.birdX, 0, 14);
+camera.lookAt(CFG.birdX, 0, 0);
+
+// x em que um objeto no plano do jogo já saiu de vez pela esquerda da tela
+let despawnX = -20;
+function updateDespawnX() {
+  const halfH = Math.tan((camera.fov / 2) * Math.PI / 180) * (camera.position.z - CFG.birdZ);
+  despawnX = camera.position.x - halfH * camera.aspect - 3; // 3 = raio do cano + folga
+}
+updateDespawnX();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aadd, 0.9));
+const sun = new THREE.DirectionalLight(0xfff2cc, 1.0);
+sun.position.set(10, 20, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+// sem isto o frustum da sombra continua no padrão (-5..5) e nada é sombreado
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+// ---------- CÉU ----------
+const sunBall = new THREE.Mesh(
+  new THREE.SphereGeometry(4, 20, 20),
+  new THREE.MeshBasicMaterial({ color: 0xfff176, fog: false })
+);
+sunBall.position.set(30, 22, -60);
+scene.add(sunBall);
+
+const clouds = [];
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+function makeCloud(x, y, z) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1.2 + Math.random() * 1.4, 10, 10), cloudMat);
+    m.position.set(i * 1.6 - 2.5, Math.random() * 0.6, Math.random() * 0.8);
+    m.scale.y = 0.7;
+    g.add(m);
+  }
+  g.position.set(x, y, z);
+  scene.add(g);
+  clouds.push(g);
+}
+for (let i = 0; i < 10; i++) makeCloud(-40 + Math.random() * 90, 6 + Math.random() * 14, -30 - Math.random() * 40);
+
+const mountains = [];
+const mtnMat = new THREE.MeshLambertMaterial({ color: 0x6fa8dc });
+for (let i = 0; i < 8; i++) {
+  const h = 6 + Math.random() * 8;
+  const m = new THREE.Mesh(new THREE.ConeGeometry(6 + Math.random() * 5, h, 5), mtnMat);
+  m.position.set(-50 + i * 14, -14 + h / 2, -45);
+  scene.add(m); mountains.push(m);
+}
+
+// ---------- CHÃO ----------
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300, 60),
+  new THREE.MeshLambertMaterial({ color: 0x5cb85c })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(20, -14, 0);
+ground.receiveShadow = true;
+scene.add(ground);
+
+const stripeMatA = new THREE.MeshLambertMaterial({ color: 0x6fcf6f });
+const stripeMatB = new THREE.MeshLambertMaterial({ color: 0x54ad54 });
+const stripes = [];
+for (let i = 0; i < 20; i++) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(8, 60), i % 2 ? stripeMatA : stripeMatB);
+  s.rotation.x = -Math.PI / 2;
+  s.position.set(-60 + i * 8, -13.98, 0);
+  s.receiveShadow = true;
+  scene.add(s); stripes.push(s);
+}
+
+// ---------- PÁSSARO ----------
+const bird = new THREE.Group();
+let wingL, wingR, shieldMesh;
+function buildBird(skin) {
+  while (bird.children.length) bird.remove(bird.children[0]);
+  const bodyMat = new THREE.MeshLambertMaterial({ color: skin.body });
+  const wingMat = new THREE.MeshLambertMaterial({ color: skin.wing });
+  const beakMat = new THREE.MeshLambertMaterial({ color: skin.beak });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 14), bodyMat);
+  body.scale.set(1.15, 0.95, 0.95);
+  body.castShadow = true;
+  bird.add(body);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12), bodyMat);
+  head.position.set(0.75, 0.45, 0);
+  head.castShadow = true;
+  bird.add(head);
+
+  const eyeW = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const eyeB = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  [-1, 1].forEach(function (s) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), eyeW);
+    e.position.set(1.0, 0.6, s * 0.42); bird.add(e);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), eyeB);
+    p.position.set(1.12, 0.6, s * 0.42); bird.add(p);
+  });
+
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), beakMat);
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.set(1.45, 0.45, 0);
+  bird.add(beak);
+
+  const wingGeo = new THREE.BoxGeometry(0.9, 0.12, 0.8);
+  wingL = new THREE.Mesh(wingGeo, wingMat);
+  wingL.position.set(-0.1, 0.1, 0.75);
+  wingL.castShadow = true;
+  bird.add(wingL);
+  wingR = new THREE.Mesh(wingGeo, wingMat);
+  wingR.position.set(-0.1, 0.1, -0.75);
+  wingR.castShadow = true;
+  bird.add(wingR);
+
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.8, 4), wingMat);
+  tail.rotation.z = Math.PI / 2.3;
+  tail.position.set(-1.1, 0.2, 0);
+  bird.add(tail);
+
+  shieldMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 16, 14),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.35 })
+  );
+  shieldMesh.visible = false;
+  bird.add(shieldMesh);
+}
+buildBird(SKINS[selectedSkin]);
+bird.position.set(CFG.birdX, 0, CFG.birdZ);
+scene.add(bird);
+
+// ---------- MUNDO VISÍVEL ----------
+// Nada é sorteado em tempo de jogo: o mundo inteiro é função de (semente, t).
+// Cada índice ganha malha ao entrar na tela e perde ao sair.
+const pipeMat = new THREE.MeshLambertMaterial({ color: 0x2e9e4f });
+const pipeRimMat = new THREE.MeshLambertMaterial({ color: 0x24823f });
+const coinMat = new THREE.MeshLambertMaterial({ color: 0xffd700, emissive: 0x664400 });
+const shieldItemMat = new THREE.MeshLambertMaterial({ color: 0x00e5ff, emissive: 0x004455 });
+
+let world = null;              // FB.makeWorld(semente da rodada)
+let raceT = 0;                 // segundos desde a largada
+const chunks = new Map();      // índice -> { spec, group, coin, shield, hit }
+const takenItems = new Set();     // itens consumidos, por mim ou por outro jogador
+const pendingClaims = new Set();  // itens que peguei e ainda aguardam o árbitro
+
+function buildChunk(spec) {
+  const g = new THREE.Group();
+  const H = 30;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, H, 14), pipeMat);
+  top.position.y = spec.gapY + CFG.pipeGap / 2 + H / 2;
+  top.castShadow = true;
+  const rimT = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.2, 14), pipeRimMat);
+  rimT.position.y = spec.gapY + CFG.pipeGap / 2 + 0.6;
+  rimT.castShadow = true;
+  const bot = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, H, 14), pipeMat);
+  bot.position.y = spec.gapY - CFG.pipeGap / 2 - H / 2;
+  bot.castShadow = true;
+  const rimB = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.2, 14), pipeRimMat);
+  rimB.position.y = spec.gapY - CFG.pipeGap / 2 - 0.6;
+  rimB.castShadow = true;
+  g.add(top, rimT, bot, rimB);
+
+  let coin = null, shield = null;
+  if (spec.hasCoin) {
+    coin = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.16, 18), coinMat);
+    coin.rotation.z = Math.PI / 2;
+    coin.position.set(0, spec.gapY, 0);
+    coin.castShadow = true;
+    coin.visible = !takenItems.has(spec.coinId);
+    g.add(coin);
+  }
+  if (spec.hasShield) {
+    shield = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.18, 10, 20), shieldItemMat);
+    shield.position.set(0, spec.shieldY, 0);
+    shield.visible = !takenItems.has(spec.shieldId);
+    g.add(shield);
+  }
+  scene.add(g);
+  return { spec: spec, group: g, coin: coin, shield: shield, hit: false };
+}
+
+function clearWorld() {
+  chunks.forEach(function (c) { scene.remove(c.group); });
+  chunks.clear();
+  takenItems.clear();
+}
+
+// mantém na cena apenas o trecho visível em t
+function syncWorld(t) {
+  if (!world) return;
+  const r = world.range(t, despawnX, 70);
+  chunks.forEach(function (c, i) {
+    if (i < r.from || i > r.to) { scene.remove(c.group); chunks.delete(i); }
+  });
+  const d = FB.distanceAt(t);
+  for (let i = r.from; i <= r.to; i++) {
+    let c = chunks.get(i);
+    if (!c) { c = buildChunk(world.pipe(i)); chunks.set(i, c); }
+    c.group.position.x = c.spec.x0 - d;
+  }
+}
+
+// devolve o mesh de um item que já está na tela (para esconder/reexibir)
+function itemMesh(itemId) {
+  const idx = parseInt(itemId.slice(1), 10);
+  const c = chunks.get(idx);
+  if (!c) return null;
+  return itemId.charAt(0) === "c" ? c.coin : c.shield;
+}
+
+// ---------- PARTÍCULAS ----------
+const particles = [];
+function burst(pos, color, n) {
+  n = n || 14;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18),
+      new THREE.MeshBasicMaterial({ color: color }));
+    m.position.copy(pos);
+    scene.add(m);
+    const v = new THREE.Vector3((Math.random() - 0.5) * 10, Math.random() * 10, (Math.random() - 0.5) * 10);
+    particles.push({ m: m, v: v, life: 0.8 });
+  }
+}
+
+// ---------- UI ----------
+const scoreEl = document.getElementById("score");
+const coinsEl = document.getElementById("coins");
+const bestEl = document.getElementById("best");
+const shieldUI = document.getElementById("shieldUI");
+const menuScreen = document.getElementById("menuScreen");
+const overScreen = document.getElementById("overScreen");
+const flash = document.getElementById("flash");
+const nameInput = document.getElementById("nameInput");
+const leaderboardEl = document.getElementById("leaderboard");
+
+function renderSkins() {
+  const row = document.getElementById("skinRow");
+  row.innerHTML = "";
+  SKINS.forEach(function (s) {
+    const d = document.createElement("div");
+    const isUnlocked = unlocked.indexOf(s.id) !== -1;
+    d.className = "skin" + (s.id === selectedSkin ? " active" : "") + (isUnlocked ? "" : " locked");
+    d.textContent = isUnlocked ? s.emoji : "🔒";
+    d.title = isUnlocked ? s.name : "Desbloqueie com " + s.unlock + " pts de recorde";
+    if (isUnlocked) {
+      d.onclick = function () {
+        selectedSkin = s.id;
+        persistProfile();
+        buildBird(SKINS[selectedSkin]);
+        renderSkins();
+      };
+    }
+    row.appendChild(d);
+  });
+}
+
+function renderLeaderboard() {
+  const me = currentKey();
+  const top = FB.topScores(loadData(), 5);
+  if (!top.length) {
+    leaderboardEl.innerHTML = '<h3>🏅 RANKING LOCAL</h3><div class="lbRow">Nenhum recorde ainda</div>';
+    return;
+  }
+  leaderboardEl.innerHTML = '<h3>🏅 RANKING LOCAL</h3>' + top.map(function (e, i) {
+    return '<div class="lbRow' + (e.name === me ? ' me' : '') + '">' + (i + 1) + '. <b>' +
+      escapeHtml(e.name) + '</b> — ' + e.best + ' pts</div>';
+  }).join("");
+}
+
+function updateHUD() {
+  scoreEl.textContent = score;
+  coinsEl.innerHTML = '<span class="coin"></span> ' + coins;
+  bestEl.textContent = "🏆 " + currentKey() + ": " + best;
+}
+renderSkins();
+renderLeaderboard();
+updateHUD();
+nameInput.value = playerName;
+
+// nome do jogador
+nameInput.addEventListener("input", function () {
+  playerName = nameInput.value;
+  localStorage.setItem("fb3d_name", playerName);
+  loadProfile();
+  buildBird(SKINS[selectedSkin]);
+  renderSkins();
+  renderLeaderboard();
+  updateHUD();
+});
+nameInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); startGame(); }
+  e.stopPropagation();
+});
+
+// ---------- LÓGICA ----------
+let birdY = 0, birdVy = 0, wingPhase = 0, time = 0;
+
+// seed indefinida = partida solo com mundo aleatório;
+// na sala, todos recebem a mesma semente da rodada.
+function resetGame(seed) {
+  clearWorld();
+  pendingClaims.clear();
+  particles.forEach(function (p) { scene.remove(p.m); }); particles.length = 0;
+  world = FB.makeWorld(seed === undefined ? (Math.random() * 0xffffffff) >>> 0 : seed);
+  raceT = 0;
+  score = 0; coins = 0; speed = CFG.startSpeed; shieldTime = 0;
+  birdY = 0; birdVy = 0; deadTimer = 0;
+  shieldMesh.visible = false;
+  shieldUI.style.display = "none";
+  syncWorld(0);
+  updateHUD();
+}
+
+function flap() {
+  if (state === "playing") {
+    birdVy = FB.flapVelocity();
+    wingPhase = 0;
+  }
+}
+
+// grava a partida no perfil local e diz o que mudou
+function salvarPartida() {
+  const prof = FB.recordScore(
+    { best: best, coins: totalCoins, unlocked: unlocked, skin: selectedSkin },
+    score, coins, SKINS
+  );
+  const newBest = prof.best > best;
+  best = prof.best;
+  totalCoins = prof.coins;
+  unlocked = prof.unlocked;
+  persistProfile();
+  // skins liberadas nesta partida (FB.recordScore devolve os ids novos)
+  const nomes = (prof.newUnlocks || []).map(function (id) {
+    const s = SKINS.find(function (k) { return k.id === id; });
+    return s ? s.emoji + " " + s.name : "";
+  }).filter(Boolean).join(", ");
+  return { newBest: newBest, newUnlocks: nomes };
+}
+
+function die() {
+  if (state !== "playing") return;
+  state = "dead";
+  deadTimer = 0;
+  burst(bird.position, 0xff5533, 24);
+  flash.style.opacity = 0.8;
+  setTimeout(function () { flash.style.opacity = 0; }, 50);
+
+  const salvo = salvarPartida();
+  const newBest = salvo.newBest, newUnlocks = salvo.newUnlocks;
+
+  // na sala não existe tela de game over: você assiste ao resto da corrida
+  if (net.online && net.racing) {
+    net.send("died", { id: net.myId, score: score, coins: coins });
+    const meu = net.players.get(net.myId);
+    if (meu) { meu.alive = false; meu.score = score; meu.coins = coins; }
+    renderLiveBoard();
+    checkRoundOver();
+    return;
+  }
+
+  setTimeout(function () {
+    document.getElementById("overName").textContent = "👤 " + currentKey();
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("finalCoins").textContent = coins;
+    document.getElementById("finalBest").textContent = best;
+    document.getElementById("unlocked").textContent =
+      newUnlocks ? "🎉 Desbloqueado: " + newUnlocks : (newBest ? "🎉 Novo recorde!" : "");
+    overScreen.style.display = "flex";
+    renderSkins();
+    renderLeaderboard();
+    updateHUD();
+  }, 700);
+}
+
+function startGame() {
+  if (nameInput === document.activeElement) nameInput.blur();
+  hideScreens();
+  resetGame();
+  state = "playing";
+}
+
+// ---------- INPUT ----------
+function primaryAction() {
+  if (state === "playing") { flap(); return; }
+  if (net.online) return;                     // na sala quem manda são os botões
+  if (state === "menu") startGame();
+  else if (state === "dead" && deadTimer > 1) startGame();
+}
+
+addEventListener("keydown", function (e) {
+  if (e.target && e.target.tagName === "INPUT") return;
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault();
+    primaryAction();
+  }
+});
+canvas.addEventListener("pointerdown", function () {
+  if (state === "menu") return;
+  primaryAction();
+});
+document.getElementById("playBtn").onclick = startGame;
+document.getElementById("retryBtn").onclick = startGame;
+document.getElementById("menuBtn").onclick = function () {
+  clearWorld();
+  showScreen(menuScreen);
+  state = "menu";
+  renderSkins();
+  renderLeaderboard();
+  updateHUD();
+};
+
+// ---------- ITENS ----------
+// Pego na hora (sem esperar a rede) e, no online, peço ao árbitro.
+// Se ele der o item a outro, revertItem devolve o benefício.
+function takeItem(itemId) {
+  if (takenItems.has(itemId)) return;
+  takenItems.add(itemId);
+  applyItem(itemId);
+  if (net.online) { pendingClaims.add(itemId); net.claim(itemId); }
+}
+
+function applyItem(itemId) {
+  const m = itemMesh(itemId);
+  const pos = m ? m.getWorldPosition(new THREE.Vector3()) : bird.position.clone();
+  if (m) m.visible = false;
+  if (itemId.charAt(0) === "c") {
+    coins++;
+    burst(pos, 0xffd700, 10);
+    updateHUD();
+  } else {
+    shieldTime = CFG.shieldDuration;
+    shieldMesh.visible = true;
+    shieldUI.style.display = "block";
+    burst(pos, 0x00e5ff, 12);
+  }
+}
+
+function revertItem(itemId) {
+  if (itemId.charAt(0) === "c") {
+    coins = Math.max(0, coins - 1);
+    updateHUD();
+  } else {
+    shieldTime = 0;
+    shieldMesh.visible = false;
+    shieldUI.style.display = "none";
+  }
+}
+
+// veredito do árbitro sobre um item
+function onItemResolved(itemId, ownerId) {
+  takenItems.add(itemId);
+  const m = itemMesh(itemId);
+  if (m) m.visible = false;
+  if (pendingClaims.has(itemId)) {
+    pendingClaims.delete(itemId);
+    if (ownerId !== net.myId) revertItem(itemId);   // perdi a disputa
+  }
+}
+
+// ---------- PÁSSAROS DOS OUTROS ----------
+// Semitransparentes, com o nome em cima. Nunca entram em teste de colisão.
+const ghosts = new Map();   // id -> { group, wings, tag, y }
+
+function makeNameTag(text) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.font = "bold 40px system-ui, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 8; ctx.strokeStyle = "rgba(0,0,0,.7)";
+  ctx.strokeText(text, 128, 32);
+  ctx.fillStyle = "#fff"; ctx.fillText(text, 128, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, depthTest: false
+  }));
+  sp.scale.set(3.4, 0.85, 1);
+  sp.position.y = 1.9;
+  return sp;
+}
+
+function makeGhost(p) {
+  const skin = SKINS[p.skin] || SKINS[0];
+  const mat = function (color) {
+    return new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 0.55 });
+  };
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), mat(skin.body));
+  body.scale.set(1.15, 0.95, 0.95);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat(skin.body));
+  head.position.set(0.75, 0.45, 0);
+  g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), mat(skin.beak));
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.set(1.45, 0.45, 0);
+  g.add(beak);
+  const wingGeo = new THREE.BoxGeometry(0.9, 0.12, 0.8);
+  const wl = new THREE.Mesh(wingGeo, mat(skin.wing)); wl.position.set(-0.1, 0.1, 0.75); g.add(wl);
+  const wr = new THREE.Mesh(wingGeo, mat(skin.wing)); wr.position.set(-0.1, 0.1, -0.75); g.add(wr);
+  const tag = makeNameTag(p.name || "?");
+  g.add(tag);
+  scene.add(g);
+  return { group: g, wings: [wl, wr], tag: tag, y: 0 };
+}
+
+function clearGhosts() {
+  ghosts.forEach(function (g) { scene.remove(g.group); });
+  ghosts.clear();
+}
+
+// posiciona os outros na mesma coluna; o que difere é a altura.
+// z separa levemente para não brigarem pelo mesmo pixel.
+function syncGhosts(dt) {
+  if (!net.online) { if (ghosts.size) clearGhosts(); return; }
+  const ids = Array.from(net.players.keys()).filter(function (id) { return id !== net.myId; }).sort();
+  ghosts.forEach(function (g, id) {
+    if (net.players.has(id) && ids.indexOf(id) !== -1) return;
+    scene.remove(g.group); ghosts.delete(id);
+  });
+  ids.forEach(function (id, i) {
+    const p = net.players.get(id);
+    let g = ghosts.get(id);
+    if (!g) { g = makeGhost(p); ghosts.set(id, g); }
+    const sumido = p.lastSeen && (Date.now() - p.lastSeen) > GHOST_TIMEOUT;
+    g.group.visible = state !== "menu" && state !== "lobby" && !sumido;
+    g.group.position.x = CFG.birdX;
+    g.group.position.z = ((i % 2 ? 1 : -1) * Math.ceil((i + 1) / 2)) * 0.42;
+    g.y += ((p.y || 0) - g.y) * Math.min(1, dt * 14);
+    g.group.position.y = g.y;
+    g.group.rotation.z = FB.rotationTarget(p.vy || 0) * 0.8;
+    const bater = p.alive ? 9 : 0;
+    g.wings[0].rotation.x = Math.sin(time * bater) * 0.9;
+    g.wings[1].rotation.x = -Math.sin(time * bater) * 0.9;
+    g.group.traverse(function (o) {
+      if (o.material && o.material.opacity !== undefined && !o.isSprite) {
+        o.material.opacity = p.alive ? 0.55 : 0.2;
+      }
+    });
+  });
+}
+
+// ---------- REDE (Supabase Realtime) ----------
+// Só trafega o que é de cada jogador: altura, vida, pontos e disputas de item.
+// O mundo (canos/moedas/escudos) cada cliente gera sozinho a partir da semente.
+// [CassolendaBR] servidor próprio, definido em online-config.js
+const ONLINE_CFG = window.FB_ONLINE || {};
+const SUPA_URL = ONLINE_CFG.supabaseUrl || "";
+const SUPA_KEY = ONLINE_CFG.supabaseKey || "";
+const SEND_HZ = 10;
+const GHOST_TIMEOUT = 8000;   // sem notícias por tanto tempo = caiu
+
+const net = {
+  online: false,
+  client: null,
+  channel: null,
+  room: "",
+  round: 0,
+  myId: "",
+  hostId: null,
+  startAt: 0,           // instante da largada, no relógio do host
+  clockOffset: 0,       // relógio do host menos o meu
+  owners: {},           // arbitragem de itens (só o host preenche)
+  players: new Map(),   // id -> estado do jogador remoto
+  _onEvent: null,
+  lastSend: 0,
+  pingTimer: null,
+
+  // relógio compartilhado: todos convertem para o relógio do host
+  now: function () { return Date.now() + net.clockOffset; },
+  raceTime: function () { return (net.now() - net.startAt) / 1000; },
+  isHost: function () { return net.hostId === net.myId; },
+
+  ensureClient: function () {
+    if (!net.client) {
+      if (!window.supabase || !window.supabase.createClient) throw new Error("cliente Supabase não carregou");
+      net.client = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
+        realtime: { params: { eventsPerSecond: 20 } }
+      });
+    }
+    return net.client;
+  },
+
+  send: function (event, payload) {
+    if (!net.channel) return;
+    net.channel.send({ type: "broadcast", event: event, payload: payload || {} });
+  },
+
+  // entra na sala; resolve quando a lista de jogadores chega
+  join: function (code, onEvent) {
+    const client = net.ensureClient();
+    net.room = code;
+    net.myId = Math.random().toString(36).slice(2, 10);
+    net.players.clear();
+    net.owners = {};
+    net._onEvent = onEvent;
+    const ch = client.channel("sala:" + code, {
+      config: { broadcast: { self: false }, presence: { key: net.myId } }
+    });
+    net.channel = ch;
+
+    ch.on("presence", { event: "sync" }, function () {
+      const st = ch.presenceState();
+      const vistos = new Set();
+      Object.keys(st).forEach(function (k) {
+        const meta = st[k][0];
+        if (!meta || !meta.id) return;
+        vistos.add(meta.id);
+        const atual = net.players.get(meta.id) ||
+          { y: 0, vy: 0, alive: !net.racing, score: 0, coins: 0 };  // entrou no meio? assiste
+        net.players.set(meta.id, Object.assign(atual, {
+          id: meta.id, name: meta.name, skin: meta.skin, joinedAt: meta.joinedAt
+        }));
+      });
+      net.players.forEach(function (p, id) { if (!vistos.has(id)) net.players.delete(id); });
+      const eleito = FB.electHost(Array.from(net.players.values()));
+      const mudou = eleito !== net.hostId;
+      net.hostId = eleito;
+      onEvent("presence", { hostChanged: mudou });
+    });
+
+    ["start", "state", "claim", "item", "died", "roundover", "ping", "pong"].forEach(function (evt) {
+      ch.on("broadcast", { event: evt }, function (msg) { net.handle(evt, msg.payload, onEvent); });
+    });
+
+    return new Promise(function (resolve, reject) {
+      const timeout = setTimeout(function () { reject(new Error("tempo esgotado ao conectar")); }, 12000);
+      ch.subscribe(function (status, err) {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timeout);
+          ch.track({
+            id: net.myId, name: FB.normalizeName(playerName),
+            skin: selectedSkin, joinedAt: Date.now()
+          }).then(function () {
+            net.online = true;
+            net.startClock();
+            resolve();
+          });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timeout);
+          reject(err || new Error("falha no canal (" + status + ")"));
+        }
+      });
+    });
+  },
+
+  handle: function (evt, d, onEvent) {
+    if (evt === "state") {
+      const p = net.players.get(d.id);
+      if (p) {
+        p.y = d.y; p.vy = d.vy; p.alive = d.alive;
+        p.score = d.score; p.coins = d.coins; p.lastSeen = Date.now();
+      }
+      return;
+    }
+    if (evt === "claim") {
+      // só o árbitro decide, e ele anuncia para todos
+      if (!net.isHost()) return;
+      net.resolve(d.itemId, d.from);
+      return;
+    }
+    if (evt === "ping") {
+      if (net.isHost()) net.send("pong", { to: d.from, t0: d.t0, tHost: Date.now() });
+      return;
+    }
+    if (evt === "pong") {
+      if (d.to !== net.myId) return;
+      const rtt = Date.now() - d.t0;
+      if (rtt < 2000) net.clockOffset = d.tHost + rtt / 2 - Date.now();
+      return;
+    }
+    onEvent(evt, d);
+  },
+
+  claim: function (itemId) {
+    if (net.isHost()) { net.resolve(itemId, net.myId); return; }
+    net.send("claim", { itemId: itemId, from: net.myId });
+  },
+
+  // decisão do árbitro: anuncia para a sala e aplica na própria tela
+  // (o broadcast usa self:false, então o host não recebe o que envia)
+  resolve: function (itemId, playerId) {
+    const r = FB.claimItem(net.owners, itemId, playerId);
+    net.send("item", { itemId: itemId, owner: r.owner });
+    if (net._onEvent) net._onEvent("item", { itemId: itemId, owner: r.owner });
+  },
+
+  startClock: function () {
+    clearInterval(net.pingTimer);
+    const bater = function () {
+      if (!net.online || net.isHost()) { net.clockOffset = net.isHost() ? 0 : net.clockOffset; return; }
+      net.send("ping", { from: net.myId, t0: Date.now() });
+    };
+    bater();
+    net.pingTimer = setInterval(bater, 5000);
+  },
+
+  leave: function () {
+    clearInterval(net.pingTimer);
+    if (net.channel) { try { net.channel.unsubscribe(); } catch (e) {} }
+    net.channel = null; net.online = false; net.players.clear();
+    net.hostId = null; net.owners = {}; net.clockOffset = 0;
+  }
+};
+
+// ---------- FLUXO DA SALA ----------
+const onlineScreen = document.getElementById("onlineScreen");
+const lobbyScreen = document.getElementById("lobbyScreen");
+const roundScreen = document.getElementById("roundScreen");
+const countdownEl = document.getElementById("countdown");
+const liveBoard = document.getElementById("liveBoard");
+const netError = document.getElementById("netError");
+const roomInput = document.getElementById("roomInput");
+
+net.racing = false;
+net.joinedByCode = false;
+let countdownTimer = null;
+
+function hideScreens() {
+  [menuScreen, overScreen, onlineScreen, lobbyScreen, roundScreen].forEach(function (e) {
+    e.style.display = "none";
+  });
+}
+function showScreen(el) { hideScreens(); if (el) el.style.display = "flex"; }
+
+// meu estado vai no máximo SEND_HZ vezes por segundo
+function netTick() {
+  const agora = Date.now();
+  if (agora - net.lastSend < 1000 / SEND_HZ) return;
+  net.lastSend = agora;
+  net.send("state", {
+    id: net.myId, y: birdY, vy: birdVy,
+    alive: state === "playing", score: score, coins: coins
+  });
+  const meu = net.players.get(net.myId);
+  if (meu) {
+    meu.y = birdY; meu.vy = birdVy; meu.alive = state === "playing";
+    meu.score = score; meu.coins = coins; meu.lastSeen = agora;
+  }
+  renderLiveBoard();
+}
+
+function renderLiveBoard() {
+  if (!net.online || !net.racing) { liveBoard.style.display = "none"; return; }
+  liveBoard.style.display = "block";
+  liveBoard.innerHTML = FB.roundRanking(Array.from(net.players.values())).map(function (p, i) {
+    return '<div class="r' + (p.alive ? "" : " dead") + (p.id === net.myId ? " me" : "") + '">' +
+      "<span>" + (i + 1) + ".</span>" +
+      '<span class="n">' + escapeHtml(p.name || "?") + "</span>" +
+      "<span>" + (p.score || 0) + "</span></div>";
+  }).join("");
+}
+
+function renderLobby() {
+  document.getElementById("roomCodeBox").textContent = net.room || "-----";
+  const lista = Array.from(net.players.values()).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
+  document.getElementById("lobbyList").innerHTML = lista.map(function (p) {
+    const skin = SKINS[p.skin] || SKINS[0];
+    return '<div class="playerRow' + (p.id === net.myId ? " me" : "") + '">' +
+      '<span class="pos">' + skin.emoji + "</span>" +
+      '<span class="nm">' + escapeHtml(p.name || "?") + "</span>" +
+      (p.id === net.hostId ? '<span class="tag">dono</span>' : "") + "</div>";
+  }).join("");
+
+  const sozinho = lista.length < 2;
+  const btn = document.getElementById("startRaceBtn");
+  btn.style.display = net.isHost() ? "" : "none";
+  btn.disabled = sozinho;
+  document.getElementById("waitMsg").textContent = net.isHost()
+    ? (sozinho
+        ? (net.joinedByCode
+            ? "Ninguém nessa sala ainda — confira se o código está certo."
+            : "Passe o código para a galera entrar.")
+        : lista.length + " jogadores na sala")
+    : "Aguardando " + nomeDoHost() + " iniciar a corrida…";
+}
+
+function nomeDoHost() {
+  const h = net.players.get(net.hostId);
+  return h ? h.name : "o dono da sala";
+}
+
+function onNetEvent(evt, d) {
+  if (evt === "presence") {
+    if (net.racing) { renderLiveBoard(); checkRoundOver(); }
+    else if (lobbyScreen.style.display !== "none") renderLobby();
+    return;
+  }
+  if (evt === "start") { beginRace(d.seed, d.startAt, d.round); return; }
+  if (evt === "item") { onItemResolved(d.itemId, d.owner); return; }
+  if (evt === "died") {
+    const p = net.players.get(d.id);
+    if (p) { p.alive = false; p.score = d.score; p.coins = d.coins; }
+    renderLiveBoard();
+    checkRoundOver();
+    return;
+  }
+  if (evt === "roundover") { showRoundResult(d.ranking); return; }
+}
+
+function entrarNaSala(code, porCodigo) {
+  netError.textContent = "Conectando…";
+  net.joinedByCode = !!porCodigo;
+  net.join(code, onNetEvent).then(function () {
+    netError.textContent = "";
+    net.round = 0;
+    showScreen(lobbyScreen);
+    renderLobby();
+  }).catch(function (e) {
+    netError.textContent = "Não deu para conectar: " + ((e && e.message) || e);
+    net.leave();
+  });
+}
+
+function sairDaSala() {
+  clearInterval(countdownTimer);
+  countdownEl.style.display = "none";
+  net.racing = false;
+  net.leave();
+  clearGhosts();
+  clearWorld();
+  liveBoard.style.display = "none";
+  state = "menu";
+  showScreen(menuScreen);
+  updateHUD();
+}
+
+function startRace() {
+  if (!net.isHost()) return;
+  const round = net.round + 1;
+  const seed = FB.roundSeed(net.room, round);
+  const startAt = net.now() + 3300;      // contagem de 3 com folga para a mensagem chegar
+  net.send("start", { seed: seed, startAt: startAt, round: round });
+  beginRace(seed, startAt, round);
+}
+
+function beginRace(seed, startAt, round) {
+  net.round = round;
+  net.startAt = startAt;
+  net.racing = true;
+  net.owners = {};
+  net.players.forEach(function (p) {
+    p.alive = true; p.score = 0; p.coins = 0; p.y = 0; p.vy = 0; p.lastSeen = Date.now();
+  });
+  showScreen(null);
+  resetGame(seed);
+  state = "countdown";
+  bird.rotation.z = 0;
+  runCountdown();
+  renderLiveBoard();
+}
+
+function runCountdown() {
+  clearInterval(countdownTimer);
+  countdownEl.style.display = "flex";
+  countdownTimer = setInterval(function () {
+    const faltam = (net.startAt - net.now()) / 1000;
+    if (faltam > 0) {
+      countdownEl.textContent = String(Math.ceil(faltam));
+    } else if (faltam > -0.7) {
+      countdownEl.textContent = "VAI!";
+      if (state === "countdown") state = "playing";
+    } else {
+      countdownEl.style.display = "none";
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  }, 80);
+}
+
+// o árbitro anuncia o fim quando não sobra ninguém voando
+function checkRoundOver() {
+  if (!net.racing || !net.isHost()) return;
+  const todos = Array.from(net.players.values());
+  const aindaVoando = todos.filter(function (p) {
+    return p.alive && (!p.lastSeen || Date.now() - p.lastSeen < GHOST_TIMEOUT);
+  });
+  if (!todos.length || aindaVoando.length) return;
+  const ranking = todos.map(function (p) {
+    return { id: p.id, name: p.name, score: p.score || 0, coins: p.coins || 0 };
+  });
+  const ordenado = FB.roundRanking(ranking);
+  net.send("roundover", { ranking: ordenado });
+  showRoundResult(ordenado);
+}
+
+function showRoundResult(ranking) {
+  net.racing = false;
+  clearInterval(countdownTimer);
+  countdownEl.style.display = "none";
+  liveBoard.style.display = "none";
+  document.getElementById("roundList").innerHTML = (ranking || []).map(function (p, i) {
+    const medalha = ["🥇", "🥈", "🥉"][i] || (i + 1) + ".";
+    return '<div class="playerRow' + (p.id === net.myId ? " me" : "") + '">' +
+      '<span class="pos">' + medalha + "</span>" +
+      '<span class="nm">' + escapeHtml(p.name || "?") + "</span>" +
+      '<span class="tag">' + p.score + " pts</span>" +
+      '<span class="tag">🪙 ' + p.coins + "</span></div>";
+  }).join("");
+  document.getElementById("nextRoundBtn").style.display = net.isHost() ? "" : "none";
+  document.getElementById("waitHost").textContent = net.isHost()
+    ? "" : "Aguardando " + nomeDoHost() + " começar a próxima rodada…";
+  showScreen(roundScreen);
+}
+
+// ---- botões ----
+// [CassolendaBR] sem servidor próprio, o modo online fica escondido
+if (!SUPA_URL || !SUPA_KEY) document.getElementById("onlineBtn").style.display = "none";
+document.getElementById("onlineBtn").onclick = function () {
+  netError.textContent = "";
+  showScreen(onlineScreen);
+};
+document.getElementById("onlineBackBtn").onclick = function () { showScreen(menuScreen); };
+document.getElementById("createRoomBtn").onclick = function () {
+  entrarNaSala(FB.makeRoomCode(Math.random), false);
+};
+document.getElementById("joinRoomBtn").onclick = function () {
+  const c = FB.normalizeRoomCode(roomInput.value);
+  if (c.length < 5) { netError.textContent = "O código tem 5 caracteres."; return; }
+  entrarNaSala(c, true);
+};
+roomInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); document.getElementById("joinRoomBtn").click(); }
+  e.stopPropagation();
+});
+document.getElementById("startRaceBtn").onclick = startRace;
+document.getElementById("nextRoundBtn").onclick = startRace;
+document.getElementById("leaveRoomBtn").onclick = sairDaSala;
+document.getElementById("backLobbyBtn").onclick = sairDaSala;
+document.getElementById("roomCodeBox").onclick = function () {
+  const hint = document.getElementById("copyHint");
+  const done = function () { hint.textContent = "✅ código copiado!"; setTimeout(function () {
+    hint.textContent = "Clique no código para copiar e mandar para a galera";
+  }, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(net.room).then(done, function () {});
+  else done();
+};
+
+// ---------- UPDATE ----------
+const clock = new THREE.Clock();
+function update(dt) {
+  time += dt;
+
+  const bgSpeed = state === "playing" ? speed * 0.25 : 3;
+  clouds.forEach(function (c) {
+    c.position.x -= bgSpeed * dt;
+    if (c.position.x < -50) c.position.x = 50 + Math.random() * 20;
+  });
+  mountains.forEach(function (m) {
+    m.position.x -= bgSpeed * 0.5 * dt;
+    if (m.position.x < -60) m.position.x = 50;
+  });
+
+  if (state === "menu") {
+    birdY = Math.sin(time * 2) * 0.5;
+    birdVy = 0;
+    wingPhase += dt * 6;
+  }
+
+  // o mundo continua rolando enquanto a corrida existir, mesmo se eu já morri
+  if (state === "playing" || (net.online && net.racing)) {
+    raceT = net.online ? net.raceTime() : raceT + dt;
+    speed = FB.speedAt(raceT);
+    syncWorld(raceT);
+  }
+  syncGhosts(dt);
+  if (net.online && net.racing) netTick();
+
+  if (state === "playing") {
+    birdVy = FB.stepVelocity(birdVy, dt);
+    birdY += birdVy * dt;
+
+    const pontos = FB.scoreAt(raceT);
+    if (pontos > score) { score = pontos; updateHUD(); }
+
+    chunks.forEach(function (c) {
+      const x = c.group.position.x;
+      if (FB.pipeCollision(CFG.birdX, birdY, x, c.spec.gapY)) {
+        if (shieldTime > 0) {
+          // com escudo você atravessa; o cano segue de pé para os outros
+          if (!c.hit) { c.hit = true; burst(new THREE.Vector3(x, birdY, 0), 0x00e5ff, 16); }
+        } else die();
+      }
+      if (c.coin) {
+        c.coin.rotation.y += dt * 4;
+        if (c.coin.visible && FB.coinPickup(Math.hypot(x - CFG.birdX, c.spec.gapY - birdY))) {
+          takeItem(c.spec.coinId);
+        }
+      }
+      if (c.shield) {
+        c.shield.rotation.x += dt * 3;
+        if (c.shield.visible && FB.shieldPickup(Math.hypot(x - CFG.birdX, c.spec.shieldY - birdY))) {
+          takeItem(c.spec.shieldId);
+        }
+      }
+    });
+
+    if (shieldTime > 0) {
+      shieldTime -= dt;
+      shieldMesh.material.opacity = 0.2 + 0.2 * Math.sin(time * 10);
+      if (shieldTime <= 0) {
+        shieldMesh.visible = false;
+        shieldUI.style.display = "none";
+      }
+    }
+
+    if (FB.groundHit(birdY)) { birdY = CFG.groundY; die(); }
+    birdY = FB.capCeil(birdY);
+
+    camera.position.y += (birdY * 0.4 - camera.position.y) * Math.min(1, dt * 4);
+  }
+
+  if (state === "dead") {
+    deadTimer += dt;
+    if (net.online && net.racing) {
+      camera.position.y += (0 - camera.position.y) * Math.min(1, dt * 2);
+    }
+    if (birdY > CFG.groundY) {
+      birdVy = FB.stepVelocity(birdVy, dt);
+      birdY = Math.max(CFG.groundY, birdY + birdVy * dt);
+      bird.rotation.z -= dt * 8;
+    }
+  }
+
+  bird.position.y = birdY;
+  if (state === "playing") {
+    const target = FB.rotationTarget(birdVy);
+    bird.rotation.z += (target - bird.rotation.z) * Math.min(1, dt * 10);
+  } else if (state === "menu") {
+    bird.rotation.z = Math.sin(time * 2) * 0.15;
+  }
+
+  wingPhase += dt * (state === "playing" ? 14 : 7);
+  const w = Math.sin(wingPhase) * 0.9;
+  wingL.rotation.x = w;
+  wingR.rotation.x = -w;
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); continue; }
+    p.v.y -= 20 * dt;
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.rotation.x += dt * 8; p.m.rotation.y += dt * 6;
+  }
+}
+
+// ---------- LOOP ----------
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener("resize", function () {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  updateDespawnX();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
