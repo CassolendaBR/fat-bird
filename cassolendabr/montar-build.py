@@ -4,7 +4,8 @@ Lê o HTML original do Murilo (../flying_bird_3d.html, na raiz do repositório) 
 build/index.html com duas mudanças: (1) o servidor do modo online deixa de ser
 o Supabase do Murilo e passa a vir de build/online-config.js (servidor próprio
 do CassolendaBR), e sem servidor configurado o botão "Jogar online" some;
-(2) cada pássaro ganha modelo próprio (passaros.js), não só outra cor.
+(2) cada pássaro ganha modelo próprio (passaros.js), não só outra cor;
+(3) perfis salvos online (nuvem.js + supabase-perfis.sql).
 
 Uso:  python cassolendabr/montar-build.py
 """
@@ -78,6 +79,29 @@ trocar(
     '  enfeitarPassaro(g, skin, mat, false);   // [CassolendaBR] mesmo modelo nos pássaros dos outros\n'
     '  const tag = makeNameTag(p.name || "?");\n',
 )
+
+# 5) perfis salvos online (nuvem.js + supabase-perfis.sql): mesmo nome = mesmo
+#    recorde em qualquer aparelho. Pedido do criador em 29/11/2026
+trocar(
+    '    <input id="nameInput" type="text" maxlength="12" placeholder="Jogador" autocomplete="off">\n',
+    '    <input id="nameInput" type="text" maxlength="12" placeholder="Jogador" autocomplete="off">\n'
+    '    <!-- [CassolendaBR] perfil salvo online -->\n'
+    '    <div id="nuvem" class="hint" style="pointer-events:auto; margin-top:8px; max-width:320px; margin-left:auto; margin-right:auto"></div>\n'
+    '    <div id="codigoBox" style="display:none; margin-top:8px">\n'
+    '      <input id="codigoInput" type="text" maxlength="19" placeholder="ABCD-EFGH-JKLM-NPQR" autocomplete="off"\n'
+    '             style="pointer-events:auto; font-size:16px; font-weight:700; text-align:center; padding:8px 12px; width:240px;\n'
+    '                    border-radius:20px; border:2px solid rgba(255,226,89,.7); outline:none; background:rgba(255,255,255,.15);\n'
+    '                    color:#fff; text-transform:uppercase; letter-spacing:2px">\n'
+    '      <button class="btn blue small" id="codigoBtn" style="margin-top:6px">USAR CÓDIGO</button>\n'
+    '    </div>\n',
+)
+trocar(
+    '</script>\n</body>',
+    (AQUI / "nuvem.js").read_text(encoding="utf-8") + '</script>\n</body>',
+)
+
+trocar('<label for="nameInput">👤 Seu nome (salva seu recorde local)</label>',
+       '<label for="nameInput">👤 Seu nome (salva seu recorde)</label>')
 
 if "gejlqapmimuooakmotsi" in html:
     sys.exit("ERRO: ainda sobrou referência ao servidor do Murilo")
